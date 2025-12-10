@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+/* 移动端自适应样式 */
+@media (max-width: 768px) {
+  /* 隐藏侧边栏，使用底部导航 */
+  .ant-layout-sider {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 1000;
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .ant-layout-sider.mobile-visible {
+    transform: translateX(0);
+  }
+
+  /* 调整内容区域 */
+  .ant-layout-content {
+    margin: 12px !important;
+    padding: 16px !important;
+  }
+
+  /* 调整头部 */
+  .ant-layout-header {
+    padding: 0 16px !important;
+  }
+
+  /* 调整卡片间距 */
+  .ant-card {
+    margin-bottom: 12px !important;
+  }
+
+  /* 调整表格 */
+  .ant-table {
+    font-size: 12px;
+  }
+
+  .ant-table-cell {
+    padding: 8px 4px !important;
+  }
+
+  /* 调整统计卡片 */
+  .ant-col {
+    margin-bottom: 12px;
+  }
+
+  /* 调整按钮组 */
+  .ant-space {
+    flex-wrap: wrap;
+  }
+
+  /* 调整模态框 */
+  .ant-modal {
+    max-width: calc(100vw - 32px) !important;
+    margin: 16px !important;
+  }
+
+  /* 调整表单 */
+  .ant-form-item {
+    margin-bottom: 16px;
+  }
+}
+
+/* 超小屏幕优化 */
+@media (max-width: 480px) {
+  body {
+    font-size: 14px;
+  }
+
+  .ant-layout-header {
+    height: 56px !important;
+    line-height: 56px !important;
+  }
+
+  .ant-layout-content {
+    margin: 8px !important;
+    padding: 12px !important;
+  }
+
+  .ant-card-head-title {
+    font-size: 16px;
+  }
+
+  .ant-btn {
+    height: 36px;
+    padding: 0 12px;
+  }
+
+  .ant-input,
+  .ant-input-number,
+  .ant-select-selector {
+    height: 36px !important;
+  }
+}
