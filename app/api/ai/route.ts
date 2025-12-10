@@ -152,26 +152,24 @@ export async function POST(request: NextRequest) {
       }
     ];
 
-    // 调用 AI API
-    const aiApiUrl = process.env.AI_API_URL;
-    const aiApiKey = process.env.AI_API_KEY;
-    const aiModel = process.env.AI_MODEL;
+    // 调用硅基流动 AI API
+    const aiApiKey = process.env.NEXT_PUBLIC_SILICONFLOW_API_KEY;
 
-    if (!aiApiUrl || !aiApiKey || !aiModel) {
+    if (!aiApiKey) {
       return NextResponse.json(
-        { error: 'AI 服务未配置' },
+        { error: 'AI 服务未配置，请检查 NEXT_PUBLIC_SILICONFLOW_API_KEY 环境变量' },
         { status: 500 }
       );
     }
 
-    const response = await fetch(aiApiUrl, {
+    const response = await fetch('https://api.siliconflow.cn/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${aiApiKey}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: aiModel,
+        model: 'Qwen/Qwen2-VL-72B-Instruct',
         messages,
         temperature: mode === 'socratic' ? 0.8 : 0.6,  // 苏格拉底模式更灵活
         max_tokens: mode === 'socratic' ? 300 : 600     // 讲解模式需要更多token
