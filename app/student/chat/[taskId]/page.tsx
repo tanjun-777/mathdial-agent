@@ -37,6 +37,8 @@ export default function ChatPage() {
   const [statistics, setStatistics] = useState<any>(null);
   const [actualStartTime, setActualStartTime] = useState<Date | null>(null); // 实际开始时间（从数据库获取）
   const [isReadOnly, setIsReadOnly] = useState(false); // 只读模式（任务已完成）
+  const [isMobile, setIsMobile] = useState(false); // 移动端检测
+  const [problemVisible, setProblemVisible] = useState(true); // 题目区域可见性（移动端可折叠）
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -46,7 +48,14 @@ export default function ChatPage() {
   useEffect(() => {
     init();
     initSpeechRecognition();
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
   }, []);
+
+  const checkMobile = () => {
+    setIsMobile(window.innerWidth < 768);
+  };
 
   useEffect(() => {
     scrollToBottom();
@@ -217,7 +226,7 @@ export default function ChatPage() {
 
   const toggleRecording = () => {
     if (!recognitionRef.current) {
-      message.warning('您的浏览器不支持语音识别');
+      message.warning('您的浏览器不支持语音识别功能。建议使用 Chrome/Edge 浏览器（iOS 设备暂不支持）');
       return;
     }
 
@@ -225,26 +234,31 @@ export default function ChatPage() {
       recognitionRef.current.stop();
       stopRecording();
     } else {
-      // 开始录音
-      recognitionRef.current.start();
-      setRecording(true);
-      setRecordingTime(0);
-      message.info('正在录音...（最长60秒）');
+      try {
+        // 开始录音
+        recognitionRef.current.start();
+        setRecording(true);
+        setRecordingTime(0);
+        message.info('正在录音...（最长60秒）');
 
-      // 启动计时器
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingTime(prev => {
-          const newTime = prev + 1;
-          // 到达60秒自动停止
-          if (newTime >= 60) {
-            recognitionRef.current.stop();
-            stopRecording();
-            message.warning('录音时长已达上限（60秒），自动停止');
-            return 60;
-          }
-          return newTime;
-        });
-      }, 1000);
+        // 启动计时器
+        recordingTimerRef.current = setInterval(() => {
+          setRecordingTime(prev => {
+            const newTime = prev + 1;
+            // 到达60秒自动停止
+            if (newTime >= 60) {
+              recognitionRef.current.stop();
+              stopRecording();
+              message.warning('录音时长已达上限（60秒），自动停止');
+              return 60;
+            }
+            return newTime;
+          });
+        }, 1000);
+      } catch (error) {
+        message.error('语音识别启动失败，请检查麦克风权限');
+        stopRecording();
+      }
     }
   };
 
@@ -492,31 +506,48 @@ export default function ChatPage() {
   }
 
   return (
-    <div style={{ height: 'calc(100vh - 112px)', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ 
+      height: isMobile ? 'calc(100vh - 80px)' : 'calc(100vh - 112px)', 
+      display: 'flex', 
+      flexDirection: 'column' 
+    }}>
       {/* 顶部导航 */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 12,
-        paddingBottom: 12,
-        borderBottom: '1px solid #f0f0f0'
+        marginBottom: isMobile ? 8 : 12,
+        paddingBottom: isMobile ? 8 : 12,
+        borderBottom: '1px solid #f0f0f0',
+        flexWrap: isMobile ? 'wrap' : 'nowrap',
+        gap: 8
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 12, flex: isMobile ? '1 0 auto' : 'auto' }}>
           <Button
             icon={<ArrowLeftOutlined />}
             onClick={() => router.back()}
+            size={isMobile ? 'small' : 'middle'}
           >
-            返回
+            {isMobile ? '' : '返回'}
           </Button>
-          <h2 style={{ margin: 0 }}>{task.title}</h2>
+          <h2 style={{ 
+            margin: 0, 
+            fontSize: isMobile ? 16 : 20,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }}>
+            {task.title}
+          </h2>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Tag color={profile?.dialogue_mode === 'socratic' ? 'blue' : 'green'}>
-            {profile?.dialogue_mode === 'socratic' ? '🔹 苏格拉底模式' : '💡 讲解模式'}
-          </Tag>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {!isMobile && (
+            <Tag color={profile?.dialogue_mode === 'socratic' ? 'blue' : 'green'}>
+              {profile?.dialogue_mode === 'socratic' ? '🔹 苏格拉底模式' : '💡 讲解模式'}
+            </Tag>
+          )}
           {isReadOnly ? (
-            <Tag color="success" icon={<CheckCircleOutlined />} style={{ fontSize: 14 }}>
+            <Tag color="success" icon={<CheckCircleOutlined />} style={{ fontSize: isMobile ? 12 : 14 }}>
               已完成
             </Tag>
           ) : (
@@ -524,57 +555,98 @@ export default function ChatPage() {
               type="primary"
               icon={<CheckCircleOutlined />}
               onClick={handleFinishPractice}
+              size={isMobile ? 'small' : 'middle'}
               style={{ backgroundColor: '#52c41a', borderColor: '#52c41a' }}
             >
-              结束练习
+              {isMobile ? '结束' : '结束练习'}
             </Button>
           )}
         </div>
       </div>
 
-      {/* 左右分栏布局 */}
+      {/* 移动端：上下布局 / 桌面端：左右分栏 */}
       <div style={{ 
         flex: 1, 
         display: 'flex', 
-        gap: 16, 
+        flexDirection: isMobile ? 'column' : 'row',
+        gap: isMobile ? 8 : 16, 
         minHeight: 0,
         overflow: 'hidden'
       }}>
-        {/* 左侧 - 题目展示 */}
-        <div style={{ 
-          width: '320px', 
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column'
-        }}>
+        {/* 题目展示区域 */}
+        {isMobile ? (
+          // 移动端：可折叠的题目卡片
           <Card 
-            title={<span style={{ fontSize: 14, fontWeight: 600 }}>📝 题目内容</span>}
+            title={
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>📝 题目内容</span>
+                <Button 
+                  type="text" 
+                  size="small"
+                  onClick={() => setProblemVisible(!problemVisible)}
+                >
+                  {problemVisible ? '收起' : '展开'}
+                </Button>
+              </div>
+            }
             style={{ 
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column'
+              display: problemVisible ? 'block' : 'none',
+              marginBottom: 8
             }}
             styles={{ 
               body: { 
-                flex: 1,
-                padding: '16px',
-                overflowY: 'auto',
-                overflowX: 'hidden'
+                padding: '12px',
+                maxHeight: '30vh',
+                overflowY: 'auto'
               }
             }}
             size="small"
           >
             <div style={{ 
-              fontSize: 15, 
-              lineHeight: 1.8,
+              fontSize: 14, 
+              lineHeight: 1.6,
               color: '#333'
             }}>
               <MathRenderer content={task.problem_text || '暂无题目内容'} />
             </div>
           </Card>
-        </div>
+        ) : (
+          // 桌面端：固定左侧栏
+          <div style={{ 
+            width: '320px', 
+            flexShrink: 0,
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
+            <Card 
+              title={<span style={{ fontSize: 14, fontWeight: 600 }}>📝 题目内容</span>}
+              style={{ 
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column'
+              }}
+              styles={{ 
+                body: { 
+                  flex: 1,
+                  padding: '16px',
+                  overflowY: 'auto',
+                  overflowX: 'hidden'
+                }
+              }}
+              size="small"
+            >
+              <div style={{ 
+                fontSize: 15, 
+                lineHeight: 1.8,
+                color: '#333'
+              }}>
+                <MathRenderer content={task.problem_text || '暂无题目内容'} />
+              </div>
+            </Card>
+          </div>
+        )}
 
-        {/* 右侧 - 对话区域 */}
+        {/* 对话区域 */}
         <Card
           style={{
             flex: 1,
@@ -597,7 +669,7 @@ export default function ChatPage() {
           flex: 1,
           overflowY: 'auto',
           overflowX: 'hidden',
-          padding: 16,
+          padding: isMobile ? 12 : 16,
           minHeight: 0
         }}>
           {messages.map((msg, index) => (
@@ -605,11 +677,12 @@ export default function ChatPage() {
               key={index}
               style={{
                 display: 'flex',
-                marginBottom: 16,
+                marginBottom: isMobile ? 12 : 16,
                 flexDirection: msg.type === 'student' ? 'row-reverse' : 'row'
               }}
             >
               <Avatar
+                size={isMobile ? 32 : 40}
                 style={{
                   backgroundColor: msg.type === 'ai' ? '#667eea' : '#52c41a',
                   flexShrink: 0
@@ -619,9 +692,9 @@ export default function ChatPage() {
               </Avatar>
               <div
                 style={{
-                  maxWidth: '70%',
-                  marginLeft: msg.type === 'ai' ? 12 : 0,
-                  marginRight: msg.type === 'student' ? 12 : 0
+                  maxWidth: isMobile ? '75%' : '70%',
+                  marginLeft: msg.type === 'ai' ? (isMobile ? 8 : 12) : 0,
+                  marginRight: msg.type === 'student' ? (isMobile ? 8 : 12) : 0
                 }}
               >
                 <Card
@@ -630,12 +703,17 @@ export default function ChatPage() {
                     backgroundColor: msg.type === 'student' ? '#e6f7ff' : '#f5f5f5',
                     borderRadius: 8
                   }}
+                  styles={{
+                    body: {
+                      padding: isMobile ? 8 : 12
+                    }
+                  }}
                 >
-                  <div style={{ whiteSpace: 'pre-wrap' }}>
+                  <div style={{ whiteSpace: 'pre-wrap', fontSize: isMobile ? 14 : 15 }}>
                     {renderContent(msg.content)}
                   </div>
                   <div style={{
-                    fontSize: 12,
+                    fontSize: isMobile ? 11 : 12,
                     color: '#999',
                     marginTop: 8,
                     textAlign: 'right'
@@ -653,35 +731,41 @@ export default function ChatPage() {
         {/* 输入区域 */}
         {!isReadOnly && (
         <div style={{
-          padding: 16,
+          padding: isMobile ? 12 : 16,
           borderTop: '1px solid #f0f0f0'
         }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-            <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row' }}>
+            <div style={{ flex: 1, width: isMobile ? '100%' : 'auto' }}>
               <VisualMathEditor
                 value={inputValue}
                 onChange={setInputValue}
                 placeholder="输入你的回答...可以点击「插入公式」添加数学符号，或使用拍照识别"
-                rows={3}
+                rows={isMobile ? 2 : 3}
                 disabled={sending}
                 style={{ marginBottom: 0 }}
               />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ 
+              display: 'flex', 
+              flexDirection: isMobile ? 'row' : 'column', 
+              gap: 8,
+              width: isMobile ? '100%' : 'auto',
+              justifyContent: isMobile ? 'flex-end' : 'flex-start'
+            }}>
               <MathImageUpload
                 onRecognized={handleImageRecognized}
-                buttonText=""
-                buttonType="text"
+                buttonText={isMobile ? '拍照' : ''}
+                buttonType={isMobile ? 'default' : 'text'}
                 disabled={sending}
               />
               <Button
-                type={recording ? 'default' : 'text'}
+                type={recording ? 'default' : (isMobile ? 'default' : 'text')}
                 icon={<AudioOutlined />}
                 onClick={toggleRecording}
                 danger={recording}
                 title={recording ? `录音中 ${recordingTime}s/60s` : '语音输入（最长60秒）'}
               >
-                {recording && `${recordingTime}s`}
+                {recording ? `${recordingTime}s` : (isMobile ? '语音' : '')}
               </Button>
               <Button
                 type="primary"
@@ -689,7 +773,9 @@ export default function ChatPage() {
                 onClick={handleSend}
                 loading={sending}
                 title="发送"
-              />
+              >
+                {isMobile ? '发送' : ''}
+              </Button>
             </div>
           </div>
         </div>
